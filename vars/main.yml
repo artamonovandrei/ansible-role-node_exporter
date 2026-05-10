@@ -1,0 +1,9 @@
+---
+# Pakiety wymagane do pracy (currently tylko tar i gzip — są domyślnie wszędzie, ale dla pewności)
+node_exporter_required_packages:
+  Debian:
+    - tar
+    - ca-certificates
+  RedHat:
+    - tar
+    - ca-certificates

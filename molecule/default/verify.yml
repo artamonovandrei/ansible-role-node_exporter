@@ -1,0 +1,34 @@
+---
+- name: Verify
+  hosts: all
+  become: yes
+  tasks:
+    - name: Check binary exists
+      stat:
+        path: /usr/local/bin/node_exporter
+      register: binary_stat
+
+    - name: Assert binary is executable
+      assert:
+        that:
+          - binary_stat.stat.exists
+          - binary_stat.stat.executable
+
+    - name: Check service is active
+      command: systemctl is-active node_exporter
+      register: svc_status
+      changed_when: false
+
+    - name: Assert service active
+      assert:
+        that: svc_status.stdout == "active"
+
+    - name: Curl metrics endpoint
+      uri:
+        url: http://localhost:9100/metrics
+        return_content: yes
+      register: metrics
+
+    - name: Assert real metrics returned
+      assert:
+        that: "'node_cpu_seconds_total' in metrics.content"

@@ -1,0 +1,103 @@
+---
+- name: Verify supported OS family
+  assert:
+    that:
+      - ansible_os_family in ['Debian', 'RedHat']
+    fail_msg: "Node Exporter role obsługuje tylko Debian/Ubuntu i RHEL/Rocky/CentOS. Wykryto: {{ ansible_os_family }}"
+
+- name: Install required packages
+  package:
+    name: "{{ node_exporter_required_packages[ansible_os_family] }}"
+    state: present
+  become: yes
+
+- name: Create node_exporter group
+  group:
+    name: "{{ node_exporter_group }}"
+    system: yes
+    state: present
+  become: yes
+
+- name: Create node_exporter user
+  user:
+    name: "{{ node_exporter_user }}"
+    group: "{{ node_exporter_group }}"
+    system: yes
+    shell: /usr/sbin/nologin
+    home: /
+    createhome: no
+    state: present
+  become: yes
+
+- name: Check if node_exporter binary exists with correct version
+  command: "{{ node_exporter_binary_path }} --version"
+  register: ne_version_check
+  failed_when: false
+  changed_when: false
+  check_mode: no
+
+- name: Set fact — needs install
+  set_fact:
+    node_exporter_needs_install: >-
+      {{
+        ne_version_check.rc != 0
+        or node_exporter_version not in (ne_version_check.stderr | default(''))
+      }}
+
+- name: Download node_exporter archive
+  get_url:
+    url: "{{ node_exporter_download_url }}"
+    dest: "/tmp/node_exporter-{{ node_exporter_version }}.tar.gz"
+    mode: '0644'
+  when: node_exporter_needs_install
+  become: yes
+
+- name: Extract node_exporter
+  unarchive:
+    src: "/tmp/node_exporter-{{ node_exporter_version }}.tar.gz"
+    dest: /tmp/
+    remote_src: yes
+    creates: "/tmp/node_exporter-{{ node_exporter_version }}.linux-{{ node_exporter_arch }}/node_exporter"
+  when: node_exporter_needs_install
+  become: yes
+
+- name: Install node_exporter binary
+  copy:
+    src: "/tmp/node_exporter-{{ node_exporter_version }}.linux-{{ node_exporter_arch }}/node_exporter"
+    dest: "{{ node_exporter_binary_path }}"
+    owner: "{{ node_exporter_user }}"
+    group: "{{ node_exporter_group }}"
+    mode: '0755'
+    remote_src: yes
+  when: node_exporter_needs_install
+  become: yes
+  notify: restart node_exporter
+
+- name: Clean up download artifacts
+  file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "/tmp/node_exporter-{{ node_exporter_version }}.tar.gz"
+    - "/tmp/node_exporter-{{ node_exporter_version }}.linux-{{ node_exporter_arch }}"
+  when: node_exporter_needs_install
+  become: yes
+
+- name: Deploy systemd service file
+  template:
+    src: node_exporter.service.j2
+    dest: /etc/systemd/system/node_exporter.service
+    owner: root
+    group: root
+    mode: '0644'
+  become: yes
+  notify:
+    - reload systemd
+    - restart node_exporter
+
+- name: Ensure node_exporter service is in desired state
+  service:
+    name: node_exporter
+    state: "{{ node_exporter_service_state }}"
+    enabled: "{{ node_exporter_service_enabled }}"
+  become: yes

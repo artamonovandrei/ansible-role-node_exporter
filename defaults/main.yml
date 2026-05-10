@@ -1,0 +1,28 @@
+---
+# Wersja Node Exporter — domyślnie nowa, ale stabilna
+node_exporter_version: "1.8.2"
+
+# Architektura — auto-wykrywana z faktów Ansible, można nadpisać
+node_exporter_arch: "{{ 'amd64' if ansible_architecture == 'x86_64' else 'arm64' }}"
+
+# Port nasłuchu
+node_exporter_listen_port: 9100
+node_exporter_listen_address: "0.0.0.0"
+
+# Użytkownik systemowy
+node_exporter_user: node_exporter
+node_exporter_group: node_exporter
+
+# Katalogi i ścieżki
+node_exporter_binary_path: /usr/local/bin/node_exporter
+node_exporter_download_url: >-
+  https://github.com/prometheus/node_exporter/releases/download/v{{ node_exporter_version }}/node_exporter-{{ node_exporter_version }}.linux-{{ node_exporter_arch }}.tar.gz
+
+# Flagi do node_exportera (lista opcji)
+node_exporter_enabled_collectors: []
+node_exporter_disabled_collectors: []
+node_exporter_extra_options: []
+
+# Czy uruchomić usługę po instalacji
+node_exporter_service_state: started
+node_exporter_service_enabled: true

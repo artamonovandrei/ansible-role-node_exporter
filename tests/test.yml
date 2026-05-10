@@ -1,0 +1,30 @@
+---
+- hosts: localhost
+  connection: local
+  become: yes
+
+  roles:
+    - role: ansible-role-node_exporter
+
+  post_tasks:
+    - name: Test — service is running
+      service_facts:
+
+    - name: Assert node_exporter service is running
+      assert:
+        that:
+          - "'node_exporter.service' in services"
+          - services['node_exporter.service'].state == 'running'
+        fail_msg: "node_exporter nie działa!"
+
+    - name: Test — port is responding
+      uri:
+        url: "http://localhost:{{ node_exporter_listen_port | default(9100) }}/metrics"
+        return_content: yes
+      register: metrics_response
+
+    - name: Assert metrics endpoint returns Prometheus data
+      assert:
+        that:
+          - "'node_cpu_seconds_total' in metrics_response.content"
+        fail_msg: "Endpoint /metrics nie zwraca oczekiwanych danych"
